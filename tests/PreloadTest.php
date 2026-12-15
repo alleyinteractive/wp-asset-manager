@@ -46,6 +46,45 @@ class PreloadTest extends TestCase {
 		);
 	}
 
+	public function test_script_and_style_preloads_without_version_preserve_the_url(): void {
+		$url = 'https://example.org/asset?source=external';
+
+		foreach ( [ 'script', 'style' ] as $as ) {
+			foreach ( [ [], [ 'version' => null ], [ 'version' => '' ] ] as $version ) {
+				$asset = array_merge(
+					[
+						'handle' => 'preload-unversioned',
+						'src'    => $url,
+						'as'     => $as,
+					],
+					$version
+				);
+
+				$output = capture( fn () => Preload::instance()->print_asset( $asset ) );
+				$this->assertStringContainsString( 'href="' . $url . '"', html_entity_decode( $output, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			}
+		}
+	}
+
+	public function test_script_and_style_preloads_preserve_explicit_versions(): void {
+		foreach ( [ 'script', 'style' ] as $as ) {
+			foreach ( [ '1.2.3', '0' ] as $version ) {
+				$asset = [
+					'handle'  => 'preload-versioned',
+					'src'     => 'https://example.org/asset?source=external',
+					'as'      => $as,
+					'version' => $version,
+				];
+
+				$output = capture( fn () => Preload::instance()->print_asset( $asset ) );
+				$this->assertStringContainsString(
+					'href="https://example.org/asset?source=external&ver=' . $version . '"',
+					html_entity_decode( $output, ENT_QUOTES | ENT_HTML5, 'UTF-8' )
+				);
+			}
+		}
+	}
+
 	/**
 	 * Test that a responsive image preload carries `imagesrcset`, `imagesizes` and `fetchpriority`.
 	 */
