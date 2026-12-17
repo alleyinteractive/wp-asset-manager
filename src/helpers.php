@@ -9,6 +9,7 @@
  * @package Asset_Manager
  */
 
+use Alley\WP\Asset_Manager\Asset_Manager;
 use Alley\WP\Asset_Manager\Preload;
 use Alley\WP\Asset_Manager\Scripts;
 use Alley\WP\Asset_Manager\Styles;
@@ -56,6 +57,48 @@ if ( ! function_exists( 'am_enqueue_script' ) ) :
 		$defaults = compact( 'handle', 'src', 'deps', 'condition', 'load_method', 'version', 'load_hook' );
 		$args     = is_array( $handle ) ? array_merge( $defaults, $handle ) : $defaults;
 		Scripts::instance()->add_asset( $args );
+	}
+
+endif;
+
+if ( ! function_exists( 'am_enqueue_script_module' ) ) :
+
+	/**
+	 * Enqueue a WordPress script module, optionally subject to asset loading conditions.
+	 *
+	 * @param string|array        $handle    Module identifier or array of options.
+	 * @param string              $src       Module URL. Omit to enqueue a registered module.
+	 * @param array               $deps      Module IDs or arrays with an id and optional import type.
+	 * @param string|array<mixed> $condition Asset loading condition(s).
+	 * @param string|false|null   $version   Cache-busting version, false for the WordPress version, or null for no version.
+	 *
+	 * @phpstan-param string|array{
+	 *   handle: string,
+	 *   src?: string,
+	 *   deps?: array<string|array{id: string, import?: 'static'|'dynamic'}>,
+	 *   condition?: string|array<mixed>,
+	 *   version?: string|false|null
+	 * } $handle
+	 * @phpstan-param array<string|array{id: string, import?: 'static'|'dynamic'}> $deps
+	 */
+	function am_enqueue_script_module(
+		array|string $handle,
+		string $src = '',
+		array $deps = [],
+		array|string $condition = 'global',
+		string|false|null $version = false
+	): void {
+		if ( ! function_exists( 'wp_enqueue_script_module' ) ) {
+			return;
+		}
+
+		$defaults     = compact( 'src', 'deps', 'condition', 'version' );
+		$args         = array_merge( $defaults, is_array( $handle ) ? $handle : [ 'handle' => $handle ] );
+		$args['type'] = 'script_module';
+
+		if ( Asset_Manager::asset_can_enqueue( $args ) ) {
+			wp_enqueue_script_module( $args['handle'], $args['src'], $args['deps'], $args['version'] );
+		}
 	}
 
 endif;
