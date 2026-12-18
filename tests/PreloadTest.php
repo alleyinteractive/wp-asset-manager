@@ -24,7 +24,6 @@ use function Mantle\Support\Helpers\capture;
 #[CoversClass( Preload::class )]
 #[Group( 'preload' )]
 class PreloadTest extends TestCase {
-
 	public function test_preload_asset(): void {
 		// Basic CSS preload.
 		// The `print_asset` function does no option parsing, so all expected values are required.
@@ -39,11 +38,50 @@ class PreloadTest extends TestCase {
 		];
 		$expected_style_output = '<link rel="preload" href="http://client/css/test.css?ver=1.0.0" class="wp-asset-manager preload-basic" as="style" media="(min-width: 768px)" type="text/css" />';
 		$actual_style_output   = capture( fn () => Preload::instance()->print_asset( $preload_basic ) );
-		$this->assertEquals(
+		$this->assertMarkupTagsSame(
 			$expected_style_output,
 			$actual_style_output,
 			'Should print a preload link with all necessary attributes'
 		);
+	}
+
+	public function test_script_and_style_preloads_without_version_preserve_the_url(): void {
+		$url = 'https://example.org/asset?source=external';
+
+		foreach ( [ 'script', 'style' ] as $as ) {
+			foreach ( [ [], [ 'version' => null ], [ 'version' => '' ] ] as $version ) {
+				$asset = array_merge(
+					[
+						'handle' => 'preload-unversioned',
+						'src'    => $url,
+						'as'     => $as,
+					],
+					$version
+				);
+
+				$output = capture( fn () => Preload::instance()->print_asset( $asset ) );
+				$this->assertStringContainsString( 'href="' . $url . '"', html_entity_decode( $output, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			}
+		}
+	}
+
+	public function test_script_and_style_preloads_preserve_explicit_versions(): void {
+		foreach ( [ 'script', 'style' ] as $as ) {
+			foreach ( [ '1.2.3', '0' ] as $version ) {
+				$asset = [
+					'handle'  => 'preload-versioned',
+					'src'     => 'https://example.org/asset?source=external',
+					'as'      => $as,
+					'version' => $version,
+				];
+
+				$output = capture( fn () => Preload::instance()->print_asset( $asset ) );
+				$this->assertStringContainsString(
+					'href="https://example.org/asset?source=external&ver=' . $version . '"',
+					html_entity_decode( $output, ENT_QUOTES | ENT_HTML5, 'UTF-8' )
+				);
+			}
+		}
 	}
 
 	/**
@@ -63,8 +101,8 @@ class PreloadTest extends TestCase {
 
 		$expected = '<link rel="preload" href="http://client/images/hero.jpg" class="wp-asset-manager preload-hero" as="image" media="all" imagesrcset="client/images/hero-480.jpg 480w, client/images/hero-800.jpg 800w" imagesizes="(max-width: 600px) 480px, 800px" fetchpriority="high" />';
 
-		$this->assertEquals(
-			$this->expected_after_kses( $expected ),
+		$this->assertMarkupTagsSame(
+			$expected,
 			capture( fn () => Preload::instance()->print_asset( $preload_image ) ),
 			'Should print a preload link with the responsive image attributes'
 		);
@@ -87,8 +125,8 @@ class PreloadTest extends TestCase {
 
 		$expected = '<link rel="preload" href="http://client/images/hero.jpg" class="wp-asset-manager preload-plain" as="image" media="all" />';
 
-		$this->assertEquals(
-			$this->expected_after_kses( $expected ),
+		$this->assertMarkupTagsSame(
+			$expected,
 			capture( fn () => Preload::instance()->print_asset( $preload_image ) ),
 			'Should print the same tag as before when no responsive image options are supplied'
 		);
@@ -140,8 +178,8 @@ class PreloadTest extends TestCase {
 
 		$expected = '<link rel="preload" href="http://client/images/hero.jpg" class="wp-asset-manager preload-srcset-only" as="image" media="all" imagesrcset="client/images/hero-480.jpg 480w, client/images/hero-800.jpg 800w" />';
 
-		$this->assertEquals(
-			$this->expected_after_kses( $expected ),
+		$this->assertMarkupTagsSame(
+			$expected,
 			capture( fn () => Preload::instance()->print_asset( $asset ) ),
 			'`imagesrcset` alone should print, with `as` inferred and no other attributes.'
 		);
@@ -350,5 +388,34 @@ class PreloadTest extends TestCase {
 			$actual_script_output,
 			"Should add the 'as' and 'mime_type' arguments for a preloaded JS file"
 		);
+	}
+
+	/**
+	 * Compare rendered tags and their attributes independently of HTML serialization.
+	 *
+	 * @param string $expected Expected markup.
+	 * @param string $actual   Rendered markup.
+	 * @param string $message  Assertion message.
+	 */
+	private function assertMarkupTagsSame( string $expected, string $actual, string $message = '' ): void {
+		$tags = static function ( string $html ): array {
+			$processor = new \WP_HTML_Tag_Processor( $html );
+			$result    = [];
+
+			while ( $processor->next_tag( [ 'tag_closers' => 'visit' ] ) ) {
+				$attributes = [];
+
+				foreach ( $processor->get_attribute_names_with_prefix( '' ) ?? [] as $attribute ) {
+					$attributes[ strtolower( $attribute ) ] = $processor->get_attribute( $attribute );
+				}
+
+				ksort( $attributes );
+				$result[] = [ strtolower( $processor->get_tag() ), $processor->is_tag_closer(), $attributes ];
+			}
+
+			return $result;
+		};
+
+		$this->assertSame( $tags( $expected ), $tags( $actual ), $message );
 	}
 }

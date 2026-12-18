@@ -94,12 +94,10 @@ class Preload extends Asset_Manager {
 			$print_string = '<link rel="preload" href="%1$s" class="%2$s" as="%3$s" media="%4$s" %5$s %6$s %7$s %8$s %9$s />';
 
 			if ( in_array( $as, [ 'style', 'script' ], true ) ) {
-				// Make sure we include the asset version for styles and scripts..
-				$src = add_query_arg(
-					'ver',
-					$this->asset_string( $asset, 'version' ),
-					$src
-				);
+				$version = $this->asset_string( $asset, 'version' );
+				if ( '' !== $version ) {
+					$src = add_query_arg( 'ver', $version, $src );
+				}
 			}
 
 			echo wp_kses(
