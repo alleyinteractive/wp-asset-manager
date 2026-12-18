@@ -32,6 +32,33 @@ am_enqueue_style(
 );
 ```
 
+### JavaScript modules
+
+On WordPress 6.5+, use `am_enqueue_script_module()` to enqueue a module with Asset Manager's
+loading conditions. Keep using `am_enqueue_script()` for classic scripts. Register module
+dependencies with WordPress's `wp_register_script_module()`.
+
+```php
+add_action( 'wp_enqueue_scripts', static function () {
+  wp_register_script_module( '@site/gallery', get_theme_file_uri( 'js/gallery.js' ) );
+
+  am_enqueue_script_module(
+    [
+      'handle'    => '@site/main',
+      'src'       => get_theme_file_uri( 'js/main.js' ),
+      'deps'      => [ [ 'id' => '@site/gallery', 'import' => 'dynamic' ] ],
+      'condition' => 'single',
+      'version'   => '1.0.0',
+    ]
+  );
+} );
+```
+
+Module dependencies are module IDs, not classic script handles. WordPress handles the import map,
+module preloads, and output timing; classic script options such as `load_method` and `load_hook`
+do not apply. On WordPress 6.3–6.4, `am_enqueue_script_module()` does nothing. If your code also
+supports those versions, guard direct calls to `wp_register_script_module()` with `function_exists()`.
+
 ## Documentation
 
 Full API reference lives in the [wiki](https://github.com/alleyinteractive/wp-asset-manager/wiki):

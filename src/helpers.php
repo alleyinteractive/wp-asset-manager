@@ -60,6 +60,40 @@ if ( ! function_exists( 'am_enqueue_script' ) ) :
 
 endif;
 
+if ( ! function_exists( 'am_enqueue_script_module' ) ) :
+
+	/**
+	 * Enqueue a WordPress script module, optionally subject to asset loading conditions.
+	 *
+	 * @param string|array        $handle    Module identifier or array of options.
+	 * @param string              $src       Module URL. Omit to enqueue a registered module.
+	 * @param array               $deps      Module IDs or arrays with an id and optional import type.
+	 * @param string|array<mixed> $condition Asset loading condition(s).
+	 * @param string|false|null   $version   Cache-busting version, false for the WordPress version, or null for no version.
+	 *
+	 * @phpstan-param string|array{
+	 *   handle: string,
+	 *   src?: string,
+	 *   deps?: array<string|array{id: string, import?: 'static'|'dynamic'}>,
+	 *   condition?: string|array<mixed>,
+	 *   version?: string|false|null
+	 * } $handle
+	 * @phpstan-param array<string|array{id: string, import?: 'static'|'dynamic'}> $deps
+	 */
+	function am_enqueue_script_module(
+		array|string $handle,
+		string $src = '',
+		array $deps = [],
+		array|string $condition = 'global',
+		string|false|null $version = false
+	): void {
+		$defaults = compact( 'src', 'deps', 'condition', 'version' );
+		$args     = array_merge( $defaults, is_array( $handle ) ? $handle : [ 'handle' => $handle ] );
+		Scripts::instance()->enqueue_module( $args );
+	}
+
+endif;
+
 if ( ! function_exists( 'am_modify_load_method' ) ) :
 
 	/**

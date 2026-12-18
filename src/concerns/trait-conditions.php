@@ -68,6 +68,26 @@ trait Conditions {
 	 * @return bool
 	 */
 	public function asset_should_add( $asset ) {
+		return self::asset_passes_filter( $asset )
+			&& ! in_array( $asset['handle'], $this->asset_handles, true )
+			&& self::asset_matches_conditions( $asset );
+	}
+
+	/**
+	 * Check whether an asset can be enqueued when WordPress owns its queue.
+	 *
+	 * @param array<string, mixed> $asset Asset to check.
+	 */
+	protected static function asset_can_enqueue( array $asset ): bool {
+		return self::asset_passes_filter( $asset ) && self::asset_matches_conditions( $asset );
+	}
+
+	/**
+	 * Check the asset filter and require a handle.
+	 *
+	 * @param array<string, mixed> $asset Asset to check.
+	 */
+	private static function asset_passes_filter( $asset ): bool {
 		/**
 		 * Filter function for preventing an asset from loading, regardless of conditions
 		 *
@@ -76,15 +96,15 @@ trait Conditions {
 		 * @param bool  $add_asset Whether or not to forcefully prevent asset from loading
 		 * @param array $asset     Asset to prevent from loading
 		 */
-		if ( ! apply_filters( 'am_asset_should_add', true, $asset ) ) {
-			return false;
-		}
+		return apply_filters( 'am_asset_should_add', true, $asset ) && ! empty( $asset['handle'] );
+	}
 
-		// Already-added assets should not be added again.
-		if ( empty( $asset['handle'] ) || in_array( $asset['handle'], $this->asset_handles, true ) ) {
-			return false;
-		}
-
+	/**
+	 * Check whether an asset's loading conditions match.
+	 *
+	 * @param array<string, mixed> $asset Asset to check.
+	 */
+	private static function asset_matches_conditions( $asset ): bool {
 		// If there's no condition, asset should load.
 		if ( empty( $asset['condition'] ) ) {
 			return true;
@@ -101,15 +121,15 @@ trait Conditions {
 
 		$condition_include     = [];
 		$condition_include_any = [];
-		$condition_exclude     = $this->condition_list( $map['exclude'] ?? [] );
+		$condition_exclude     = self::condition_list( $map['exclude'] ?? [] );
 
 		if ( ! empty( $map['include'] ) ) {
-			$condition_include = $this->condition_list( $map['include'] );
+			$condition_include = self::condition_list( $map['include'] );
 		} elseif ( ! empty( $map['include_any'] ) ) {
-			$condition_include_any = $this->condition_list( $map['include_any'] );
+			$condition_include_any = self::condition_list( $map['include_any'] );
 		} elseif ( ! $condition_exclude ) {
 			// No keys at all, so the whole value is the list of conditions to include.
-			$condition_include = $this->condition_list( $condition );
+			$condition_include = self::condition_list( $condition );
 		}
 
 		$condition_result = true;
@@ -157,7 +177,7 @@ trait Conditions {
 	 * @param mixed $condition One condition name, or a list of them.
 	 * @return list<string>
 	 */
-	private function condition_list( $condition ): array {
+	private static function condition_list( $condition ): array {
 		$names = [];
 
 		foreach ( is_array( $condition ) ? $condition : [ $condition ] as $name ) {
