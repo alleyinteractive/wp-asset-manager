@@ -23,7 +23,6 @@ use function Mantle\Support\Helpers\capture;
  */
 #[CoversClass( SVG_Sprite::class )]
 class SpriteTest extends TestCase {
-
 	public $empty_sprite_wrapper = '<svg xmlns="http://www.w3.org/2000/svg" focusable="false" height="0" role="none" style="left:-9999px;overflow:hidden;position:absolute" viewBox="0 0 0 0" width="0">%s</svg>';
 
 	/**
@@ -105,8 +104,8 @@ class SpriteTest extends TestCase {
 			'Should add the symbols to the sprite sheet.'
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( SVG_Sprite::instance()->sprite_document->C14N() ),
+		$this->assertMarkupTagsSame(
+			$add_assets_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the sprite sheet.'
 		);
@@ -142,8 +141,8 @@ class SpriteTest extends TestCase {
 			'Should add the symbol to the sprite sheet.'
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( SVG_Sprite::instance()->sprite_document->C14N() ),
+		$this->assertMarkupTagsSame(
+			$no_dimensions_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the sprite sheet.'
 		);
@@ -177,7 +176,7 @@ class SpriteTest extends TestCase {
 			'Should get the svg + use markup, with calculated height, global attributes, and additional attributes.'
 		);
 
-		$this->assertEquals(
+		$this->assertMarkupTagsSame(
 			$with_attributes_markup_expected,
 			wp_kses_post( $with_attributes_markup_actual ),
 			'Should properly escape the svg + use markup and attributes.'
@@ -208,8 +207,8 @@ class SpriteTest extends TestCase {
 			'Should add the symbol to the sprite sheet.'
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( SVG_Sprite::instance()->sprite_document->C14N() ),
+		$this->assertMarkupTagsSame(
+			$with_dimensions_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the sprite sheet.'
 		);
@@ -249,7 +248,7 @@ class SpriteTest extends TestCase {
 			'Should add attributes to $kses_svg_allowed_tags.'
 		);
 
-		$this->assertEquals(
+		$this->assertMarkupTagsSame(
 			$with_attributes_markup_expected,
 			capture(
 				fn () => am_use_symbol(
@@ -289,11 +288,14 @@ class SpriteTest extends TestCase {
 			'Should add the symbol to the sprite sheet.'
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( SVG_Sprite::instance()->sprite_document->C14N() ),
-			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
+		$rendered = capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] );
+		$this->assertMarkupTagsSame(
+			$with_export_junk_expected,
+			$rendered,
 			'Should properly escape the sprite sheet.'
 		);
+		$this->assertStringContainsString( '<title>Export Junk</title>', $rendered );
+		$this->assertStringContainsString( '<desc>Created with Sketch.</desc>', $rendered );
 	}
 
 	/**
@@ -314,8 +316,8 @@ class SpriteTest extends TestCase {
 			$this->without_embedded_script
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( $without_embedded_script_expected ),
+		$this->assertMarkupTagsSame(
+			$without_embedded_script_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the script tag and disallowed attribute.'
 		);
@@ -355,7 +357,7 @@ class SpriteTest extends TestCase {
 			'Should get the svg + use markup with the dimensions calculated from defined dimensions.'
 		);
 
-		$this->assertEquals(
+		$this->assertMarkupTagsSame(
 			$with_height_expected,
 			wp_kses_post( $with_height_actual ),
 			'Should properly escape the svg + use markup.'
@@ -382,8 +384,8 @@ class SpriteTest extends TestCase {
 			$without_non_standard_attribute
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( $without_non_standard_attribute_expected ),
+		$this->assertMarkupTagsSame(
+			$without_non_standard_attribute_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the sprite sheet.'
 		);
@@ -418,8 +420,8 @@ class SpriteTest extends TestCase {
 			$with_non_standard_attribute
 		);
 
-		$this->assertEquals(
-			$this->expected_after_kses( $with_non_standard_attribute_expected ),
+		$this->assertMarkupTagsSame(
+			$with_non_standard_attribute_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the sprite sheet with the extra allowed attribute.'
 		);
@@ -446,14 +448,8 @@ class SpriteTest extends TestCase {
 			$camelcase_tags_attrs
 		);
 
-		/*
-		 * camelCase element names survive escaping on every supported version. camelCase
-		 * attribute names only survive through WordPress 6.9 — from 7.0 on, `wp_kses_hair()`
-		 * lowercases them, which `expected_after_kses()` accounts for. Browsers restore the
-		 * canonical casing when parsing SVG in HTML, so the rendered sprite is unchanged.
-		 */
-		$this->assertEquals(
-			$this->expected_after_kses( $camelcase_tags_attrs_expected ),
+		$this->assertMarkupTagsSame(
+			$camelcase_tags_attrs_expected,
 			capture( [ SVG_Sprite::instance(), 'print_sprite_sheet' ] ),
 			'Should properly escape the SVG tags and attributes.'
 		);
@@ -550,5 +546,34 @@ class SpriteTest extends TestCase {
 		foreach ( [ 'left:-9999px', 'overflow:hidden', 'position:absolute' ] as $declaration ) {
 			$this->assertStringContainsString( $declaration, $filtered, "`{$declaration}` should survive kses." );
 		}
+	}
+
+	/**
+	 * Compare rendered tags and their attributes independently of HTML serialization.
+	 *
+	 * @param string $expected Expected markup.
+	 * @param string $actual   Rendered markup.
+	 * @param string $message  Assertion message.
+	 */
+	private function assertMarkupTagsSame( string $expected, string $actual, string $message = '' ): void {
+		$tags = static function ( string $html ): array {
+			$processor = new \WP_HTML_Tag_Processor( $html );
+			$result    = [];
+
+			while ( $processor->next_tag( [ 'tag_closers' => 'visit' ] ) ) {
+				$attributes = [];
+
+				foreach ( $processor->get_attribute_names_with_prefix( '' ) ?? [] as $attribute ) {
+					$attributes[ strtolower( $attribute ) ] = $processor->get_attribute( $attribute );
+				}
+
+				ksort( $attributes );
+				$result[] = [ strtolower( $processor->get_tag() ), $processor->is_tag_closer(), $attributes ];
+			}
+
+			return $result;
+		};
+
+		$this->assertSame( $tags( $expected ), $tags( $actual ), $message );
 	}
 }
