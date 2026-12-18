@@ -76,11 +76,9 @@ trait Conditions {
 	/**
 	 * Check whether an asset can be enqueued when WordPress owns its queue.
 	 *
-	 * @internal
-	 *
 	 * @param array<string, mixed> $asset Asset to check.
 	 */
-	public static function asset_can_enqueue( array $asset ): bool {
+	protected static function asset_can_enqueue( array $asset ): bool {
 		return self::asset_passes_filter( $asset ) && self::asset_matches_conditions( $asset );
 	}
 

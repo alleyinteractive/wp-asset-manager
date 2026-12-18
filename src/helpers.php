@@ -9,7 +9,6 @@
  * @package Asset_Manager
  */
 
-use Alley\WP\Asset_Manager\Asset_Manager;
 use Alley\WP\Asset_Manager\Preload;
 use Alley\WP\Asset_Manager\Scripts;
 use Alley\WP\Asset_Manager\Styles;
@@ -88,17 +87,9 @@ if ( ! function_exists( 'am_enqueue_script_module' ) ) :
 		array|string $condition = 'global',
 		string|false|null $version = false
 	): void {
-		if ( ! function_exists( 'wp_enqueue_script_module' ) ) {
-			return;
-		}
-
-		$defaults     = compact( 'src', 'deps', 'condition', 'version' );
-		$args         = array_merge( $defaults, is_array( $handle ) ? $handle : [ 'handle' => $handle ] );
-		$args['type'] = 'script_module';
-
-		if ( Asset_Manager::asset_can_enqueue( $args ) ) {
-			wp_enqueue_script_module( $args['handle'], $args['src'], $args['deps'], $args['version'] );
-		}
+		$defaults = compact( 'src', 'deps', 'condition', 'version' );
+		$args     = array_merge( $defaults, is_array( $handle ) ? $handle : [ 'handle' => $handle ] );
+		Scripts::instance()->enqueue_module( $args );
 	}
 
 endif;

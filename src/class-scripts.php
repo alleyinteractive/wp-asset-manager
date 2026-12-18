@@ -61,6 +61,30 @@ class Scripts extends Asset_Manager {
 	}
 
 	/**
+	 * Enqueue a script module through WordPress's separate module registry.
+	 *
+	 * @param array<string, mixed> $module Module options.
+	 * @phpstan-param array{
+	 *   handle: string,
+	 *   src: string,
+	 *   deps: array<string|array{id: string, import?: 'static'|'dynamic'}>,
+	 *   condition: string|array<mixed>,
+	 *   version: string|false|null
+	 * } $module
+	 */
+	public function enqueue_module( array $module ): void {
+		if ( ! function_exists( 'wp_enqueue_script_module' ) ) {
+			return;
+		}
+
+		$module['type'] = 'script_module';
+
+		if ( self::asset_can_enqueue( $module ) ) {
+			wp_enqueue_script_module( $module['handle'], $module['src'], $module['deps'], $module['version'] );
+		}
+	}
+
+	/**
 	 * Modify the load method of a script that's already been added.
 	 *
 	 * This is generally useful for async or defer loading core scripts.
